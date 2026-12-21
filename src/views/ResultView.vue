@@ -1,0 +1,398 @@
+<script setup lang="ts">
+import { computed, onMounted, ref } from "vue";
+import AppIcon from "../components/AppIcon.vue";
+import { documentLabel, fieldsFor, formatValue } from "../fields";
+import type { Issue, ProcessResult } from "../types";
+
+const props = defineProps<{ result: ProcessResult; photoUrl: string }>();
+defineEmits<{ again: []; gallery: [] }>();
+
+const heading = ref<HTMLElement | null>(null);
+onMounted(() => heading.value?.focus());
+
+const tone = computed(() =>
+  props.result.status === "ok" ? "ok" : props.result.status === "rechazado" ? "err" : "warn",
+);
+
+const title = computed(
+  () =>
+    ({
+      ok: "Datos leídos",
+      con_observaciones: "Revisa algunos datos",
+      rechazado: "Necesitamos otra foto",
+    })[props.result.status],
+);
+
+const summary = computed(() => {
+  const r = props.result;
+  if (r.status === "ok") return "Comprueba que coincidan con tu identificación.";
+  if (r.status === "con_observaciones") return "Leímos la identificación, pero hay datos que conviene revisar. Están marcados abajo.";
+  // Rechazo: el mensaje del servidor es técnico; aquí se explica en palabras de la persona.
+  if (r.blur.is_blurry) return "La foto salió borrosa y no se alcanzan a leer los datos.";
+  if (r.quality?.reasons.some((x) => x.startsWith("Reflejo"))) return "Un reflejo tapa parte de la credencial.";
+  if (r.quality?.reasons.some((x) => x.startsWith("Resolución"))) return "La credencial se ve muy pequeña en la foto.";
+  if (r.classification?.document_type === "desconocido") return "No reconocimos una INE ni un pasaporte en la foto.";
+  if (r.classification && !r.classification.is_legible) return "No se alcanzan a leer los datos de la credencial.";
+  return "No pudimos leer los datos de esta foto.";
+});
+
+// Sin clasificación (la foto se rechazó antes) no se afirma nada sobre el tipo de documento.
+const docLabel = computed(() =>
+  props.result.classification
+    ? documentLabel(props.result.classification.document_type, props.result.classification.side)
+    : "Foto enviada",
+);
+
+const issuesByField = computed(() => {
+  const map = new Map<string, Issue[]>();
+  for (const issue of props.result.issues) map.set(issue.field, [...(map.get(issue.field) ?? []), issue]);
+  return map;
+});
+
+const illegible = computed(() => new Set(props.result.data?.illegible_fields ?? []));
+
+const rows = computed(() => {
+  const data = props.result.data;
+  if (!data) return [];
+  return fieldsFor(props.result.classification?.document_type)
+    .map((def) => {
+      const value = formatValue(def, data[def.key] ?? null);
+      const issues = issuesByField.value.get(def.key) ?? [];
+      const notes = issues.map((i) => i.message);
+      if (illegible.value.has(def.key)) notes.unshift("No se pudo leer en la foto.");
+      return { ...def, value, notes, severity: issues.some((i) => i.severity === "error") ? "err" : notes.length ? "warn" : null };
+    })
+    // Un campo vacío solo se muestra si la credencial lo debería tener (está marcado).
+    .filter((row) => row.value !== null || row.notes.length > 0);
+});
+
+const shownKeys = computed(() => new Set(rows.value.map((r) => r.key)));
+const otherIssues = computed(() => props.result.issues.filter((i) => !shownKeys.value.has(i.field)));
+
+const retakeTips = computed(() => {
+  const r = props.result;
+  const tips: string[] = [];
+  if (r.blur.is_blurry) tips.push("Apoya los codos o el celular para que no se mueva, y espera a que enfoque.");
+  if (r.quality && r.quality.glare_ratio > 0.02) tips.push("Inclina un poco la credencial o apaga el flash para quitar el reflejo.");
+  if (r.quality && r.quality.reasons.some((x) => x.startsWith("Resolución"))) tips.push("Acerca el celular: la credencial debe llenar el marco.");
+  if (r.classification?.document_type === "desconocido") tips.push("Usa tu INE (frente o reverso) o la página de datos del pasaporte.");
+  if (!tips.length) tips.push("Toma la foto con luz pareja y la credencial completa dentro del marco.");
+  return tips;
+});
+
+const technical = computed(() => {
+  const r = props.result;
+  const items = [
+    { label: "Resultado", value: r.message },
+    { label: "Nitidez", value: `${r.blur.laplacian_variance.toFixed(0)} (mínimo ${r.blur.threshold.toFixed(0)})` },
+  ];
+  if (r.quality) {
+    items.push({ label: "Reflejo", value: `${(r.quality.glare_ratio * 100).toFixed(1)} % de la credencial` });
+    items.push({ label: "Resolución", value: `${r.quality.short_side_px} px de lado corto` });
+    items.push({ label: "Recorte automático", value: r.quality.document_cropped ? "Sí" : "No, se usó la foto completa" });
+  }
+  items.push({ label: "Motor", value: r.backend === "ocr" ? "OCR local" : "Claude" });
+  return items;
+});
+</script>
+
+<template>
+  <main class="result on-paper" :data-tone="tone">
+    <header class="verdict">
+      <div class="verdict-inner">
+        <span class="badge" aria-hidden="true">
+          <AppIcon :name="tone === 'ok' ? 'check' : tone === 'warn' ? 'alert' : 'stop'" :size="26" />
+        </span>
+        <h1 ref="heading" tabindex="-1">{{ title }}</h1>
+        <p class="summary">{{ summary }}</p>
+        <div class="doc">
+          <img :src="photoUrl" alt="" class="thumb" />
+          <span>{{ docLabel }}</span>
+        </div>
+      </div>
+    </header>
+
+    <div class="body">
+      <template v-if="result.status === 'rechazado'">
+        <section class="sheet tips" aria-labelledby="tips-title">
+          <h2 id="tips-title">Para la siguiente foto</h2>
+          <ul>
+            <li v-for="tip in retakeTips" :key="tip">{{ tip }}</li>
+          </ul>
+        </section>
+      </template>
+
+      <template v-else>
+        <section class="sheet" aria-labelledby="fields-title">
+          <h2 id="fields-title" class="visually-hidden">Datos leídos</h2>
+          <dl class="fields">
+            <div v-for="row in rows" :key="row.key" class="row" :data-severity="row.severity ?? undefined">
+              <dt>{{ row.label }}</dt>
+              <dd>
+                <span v-if="row.value" class="value" :class="{ mono: row.mono }">{{ row.value }}</span>
+                <span v-else class="value empty">Sin leer</span>
+                <span v-for="note in row.notes" :key="note" class="note">
+                  <AppIcon name="alert" :size="16" />
+                  {{ note }}
+                </span>
+              </dd>
+            </div>
+          </dl>
+        </section>
+
+        <section v-if="otherIssues.length" class="sheet others" aria-labelledby="others-title">
+          <h2 id="others-title">Otras observaciones</h2>
+          <ul>
+            <li v-for="issue in otherIssues" :key="issue.code + issue.field">{{ issue.message }}</li>
+          </ul>
+        </section>
+      </template>
+
+      <details class="technical">
+        <summary>Detalles de la foto</summary>
+        <dl>
+          <div v-for="item in technical" :key="item.label">
+            <dt>{{ item.label }}</dt>
+            <dd>{{ item.value }}</dd>
+          </div>
+        </dl>
+      </details>
+
+      <p class="privacy">
+        <AppIcon name="lock" :size="16" />
+        Al salir de esta pantalla, los datos se borran del dispositivo.
+      </p>
+    </div>
+
+    <footer class="actions">
+      <button type="button" class="btn btn-primary btn-block" @click="$emit('again')">
+        <AppIcon name="camera" />
+        {{ result.status === "rechazado" ? "Tomar otra foto" : "Escanear otra" }}
+      </button>
+      <button v-if="result.status === 'rechazado'" type="button" class="btn btn-ghost btn-block" @click="$emit('gallery')">
+        <AppIcon name="image" />
+        Elegir otra foto
+      </button>
+    </footer>
+  </main>
+</template>
+
+<style scoped>
+.result {
+  --tone: var(--ok);
+  --tone-tint: var(--ok-tint);
+  min-height: 100dvh;
+  background: var(--paper);
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+}
+
+.result[data-tone="warn"] { --tone: var(--warn); --tone-tint: var(--warn-tint); }
+.result[data-tone="err"] { --tone: var(--err); --tone-tint: var(--err-tint); }
+
+/* El veredicto tiñe toda la franja superior: el estado se entiende antes de leer. */
+.verdict {
+  background: var(--tone-tint);
+  padding: calc(2rem + var(--safe-top)) 1.5rem 1.5rem;
+}
+
+.verdict-inner,
+.body,
+.actions {
+  width: 100%;
+  max-width: 560px;
+  margin: 0 auto;
+}
+
+.verdict-inner {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.badge {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 999px;
+  background: var(--tone);
+  color: #fff;
+  margin-bottom: 0.4rem;
+  animation: pop 420ms var(--ease-out) both;
+}
+
+@keyframes pop {
+  from { transform: scale(0.6); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+
+.verdict h1 {
+  color: var(--text);
+  outline: none;
+}
+
+.summary {
+  color: #3d4350;
+  font-size: 1.0625rem;
+  max-width: 60ch;
+}
+
+.doc {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 0.6rem;
+  font-weight: 600;
+}
+
+.thumb {
+  width: 64px;
+  height: 42px;
+  object-fit: cover;
+  border-radius: 6px;
+  border: 1px solid rgb(0 0 0 / 0.08);
+  background: var(--surface);
+}
+
+.body {
+  display: grid;
+  gap: 1rem;
+  padding: 1.25rem 1rem 1.5rem;
+}
+
+.sheet {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.fields {
+  margin: 0;
+}
+
+.row {
+  display: grid;
+  gap: 0.2rem;
+  padding: 0.9rem 1.1rem;
+}
+
+.row + .row {
+  border-top: 1px solid var(--line);
+}
+
+.row[data-severity="warn"] { background: var(--warn-tint); }
+.row[data-severity="err"] { background: var(--err-tint); }
+
+dt {
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+dd {
+  margin: 0;
+  display: grid;
+  gap: 0.35rem;
+}
+
+.value {
+  font-size: 1.0625rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.value.mono {
+  font-size: 1rem;
+}
+
+.value.empty {
+  color: var(--muted);
+  font-weight: 500;
+  font-style: italic;
+}
+
+.note {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.4rem;
+  font-size: 0.9375rem;
+  color: var(--warn);
+}
+
+.row[data-severity="err"] .note {
+  color: var(--err);
+}
+
+.note :deep(svg) {
+  flex: none;
+  margin-top: 0.2rem;
+}
+
+.tips,
+.others {
+  padding: 1.1rem 1.1rem 1.2rem;
+}
+
+.tips ul,
+.others ul {
+  margin: 0.6rem 0 0;
+  padding-left: 1.2rem;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.technical {
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.technical summary {
+  cursor: pointer;
+  padding: 0.95rem 1.1rem;
+  font-weight: 600;
+  min-height: 48px;
+}
+
+.technical dl {
+  margin: 0;
+  padding: 0 1.1rem 1rem;
+  display: grid;
+  gap: 0.6rem;
+}
+
+.technical dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.technical dd {
+  display: block;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.privacy {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  color: var(--muted);
+  font-size: 0.9375rem;
+  text-align: center;
+}
+
+.actions {
+  position: sticky;
+  bottom: 0;
+  display: grid;
+  gap: 0.6rem;
+  margin-top: auto;
+  padding: 0.9rem 1rem calc(0.9rem + var(--safe-bottom));
+  background: linear-gradient(to top, var(--paper) 72%, rgb(243 244 247 / 0));
+}
+</style>
