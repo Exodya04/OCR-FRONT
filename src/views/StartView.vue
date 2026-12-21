@@ -5,7 +5,7 @@ defineEmits<{ camera: []; gallery: [] }>();
 
 const tips = [
   { icon: "light", text: "Luz pareja y sin flash directo." },
-  { icon: "frame", text: "La credencial completa, sin cortar las orillas." },
+  { icon: "frame", text: "El documento completo, sin cortar las orillas." },
   { icon: "hand", text: "Sin dedos encima de los datos." },
 ] as const;
 </script>
@@ -29,8 +29,8 @@ const tips = [
     </div>
 
     <div class="copy">
-      <h1>Escanea tu identificación</h1>
-      <p class="lead">INE (frente o reverso) o pasaporte. Leemos los datos de la foto y te los mostramos para que los revises.</p>
+      <h1>Escanea tu documento</h1>
+      <p class="lead">INE (frente o reverso), pasaporte o acta de nacimiento. Leemos los datos y te los mostramos para que los revises.</p>
     </div>
 
     <ul class="tips">
@@ -47,7 +47,7 @@ const tips = [
       </button>
       <button type="button" class="btn btn-ghost-ink btn-block" @click="$emit('gallery')">
         <AppIcon name="image" />
-        Elegir una foto
+        Elegir foto o PDF
       </button>
       <p class="privacy">
         <AppIcon name="lock" :size="16" />

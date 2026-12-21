@@ -12,7 +12,7 @@ export class ApiError extends Error {
 
 export async function extractDocument(image: Blob, signal?: AbortSignal): Promise<ProcessResult> {
   const form = new FormData();
-  form.append("file", image, "identificacion.jpg");
+  form.append("file", image, image.type === "application/pdf" ? "documento.pdf" : "documento.jpg");
 
   const timeout = AbortSignal.timeout(TIMEOUT_MS);
   const combined = signal ? AbortSignal.any([signal, timeout]) : timeout;

@@ -25,14 +25,14 @@ const title = computed(
 
 const summary = computed(() => {
   const r = props.result;
-  if (r.status === "ok") return "Comprueba que coincidan con tu identificación.";
-  if (r.status === "con_observaciones") return "Leímos la identificación, pero hay datos que conviene revisar. Están marcados abajo.";
+  if (r.status === "ok") return "Comprueba que coincidan con tu documento.";
+  if (r.status === "con_observaciones") return "Leímos el documento, pero hay datos que conviene revisar. Están marcados abajo.";
   // Rechazo: el mensaje del servidor es técnico; aquí se explica en palabras de la persona.
   if (r.blur.is_blurry) return "La foto salió borrosa y no se alcanzan a leer los datos.";
-  if (r.quality?.reasons.some((x) => x.startsWith("Reflejo"))) return "Un reflejo tapa parte de la credencial.";
-  if (r.quality?.reasons.some((x) => x.startsWith("Resolución"))) return "La credencial se ve muy pequeña en la foto.";
-  if (r.classification?.document_type === "desconocido") return "No reconocimos una INE ni un pasaporte en la foto.";
-  if (r.classification && !r.classification.is_legible) return "No se alcanzan a leer los datos de la credencial.";
+  if (r.quality?.reasons.some((x) => x.startsWith("Reflejo"))) return "Un reflejo tapa parte del documento.";
+  if (r.quality?.reasons.some((x) => x.startsWith("Resolución"))) return "El documento se ve muy pequeño en la foto.";
+  if (r.classification?.document_type === "desconocido") return "No reconocimos una INE, un pasaporte ni un acta de nacimiento.";
+  if (r.classification && !r.classification.is_legible) return "No se alcanzan a leer los datos del documento.";
   return "No pudimos leer los datos de esta foto.";
 });
 
@@ -73,10 +73,10 @@ const retakeTips = computed(() => {
   const r = props.result;
   const tips: string[] = [];
   if (r.blur.is_blurry) tips.push("Apoya los codos o el celular para que no se mueva, y espera a que enfoque.");
-  if (r.quality && r.quality.glare_ratio > 0.02) tips.push("Inclina un poco la credencial o apaga el flash para quitar el reflejo.");
-  if (r.quality && r.quality.reasons.some((x) => x.startsWith("Resolución"))) tips.push("Acerca el celular: la credencial debe llenar el marco.");
-  if (r.classification?.document_type === "desconocido") tips.push("Usa tu INE (frente o reverso) o la página de datos del pasaporte.");
-  if (!tips.length) tips.push("Toma la foto con luz pareja y la credencial completa dentro del marco.");
+  if (r.quality && r.quality.glare_ratio > 0.02) tips.push("Inclina un poco el documento o apaga el flash para quitar el reflejo.");
+  if (r.quality && r.quality.reasons.some((x) => x.startsWith("Resolución"))) tips.push("Acerca el celular: el documento debe llenar el marco.");
+  if (r.classification?.document_type === "desconocido") tips.push("Usa tu INE (frente o reverso), la página de datos del pasaporte o tu acta de nacimiento.");
+  if (!tips.length) tips.push("Toma la foto con luz pareja y el documento completo dentro del marco.");
   return tips;
 });
 
@@ -87,7 +87,7 @@ const technical = computed(() => {
     { label: "Nitidez", value: `${r.blur.laplacian_variance.toFixed(0)} (mínimo ${r.blur.threshold.toFixed(0)})` },
   ];
   if (r.quality) {
-    items.push({ label: "Reflejo", value: `${(r.quality.glare_ratio * 100).toFixed(1)} % de la credencial` });
+    items.push({ label: "Reflejo", value: `${(r.quality.glare_ratio * 100).toFixed(1)} % del documento` });
     items.push({ label: "Resolución", value: `${r.quality.short_side_px} px de lado corto` });
     items.push({ label: "Recorte automático", value: r.quality.document_cropped ? "Sí" : "No, se usó la foto completa" });
   }
@@ -106,7 +106,7 @@ const technical = computed(() => {
         <h1 ref="heading" tabindex="-1">{{ title }}</h1>
         <p class="summary">{{ summary }}</p>
         <div class="doc">
-          <img :src="photoUrl" alt="" class="thumb" />
+          <img v-if="photoUrl" :src="photoUrl" alt="" class="thumb" />
           <span>{{ docLabel }}</span>
         </div>
       </div>

@@ -14,13 +14,25 @@ onBeforeUnmount(() => window.clearTimeout(timer));
 <template>
   <main class="processing" aria-busy="true">
     <div class="stage">
-      <figure class="photo">
-        <img :src="photoUrl" alt="Foto que se está leyendo" />
+      <figure class="photo" :class="{ sheet: !photoUrl }">
+        <img v-if="photoUrl" :src="photoUrl" alt="Foto que se está leyendo" />
+        <!-- Un PDF no se puede mostrar como imagen: se dibuja una hoja genérica. -->
+        <svg v-else viewBox="0 0 170 220" class="pdf" role="img" aria-label="Documento PDF que se está leyendo">
+          <rect x="22" y="22" width="78" height="8" rx="4" class="strong" />
+          <rect x="22" y="44" width="126" height="6" rx="3" />
+          <rect x="22" y="58" width="104" height="6" rx="3" />
+          <rect x="22" y="80" width="126" height="6" rx="3" />
+          <rect x="22" y="94" width="90" height="6" rx="3" />
+          <rect x="22" y="116" width="126" height="6" rx="3" />
+          <rect x="22" y="130" width="112" height="6" rx="3" />
+          <rect x="22" y="152" width="70" height="6" rx="3" />
+          <text x="148" y="202" text-anchor="end" class="label">PDF</text>
+        </svg>
         <span class="scan" aria-hidden="true" />
       </figure>
     </div>
     <div class="status" role="status" aria-live="polite">
-      <h1>Leyendo tu identificación</h1>
+      <h1>Leyendo tu documento</h1>
       <p>{{ slow ? "La primera lectura puede tardar hasta medio minuto. Ya casi." : "Revisamos la nitidez y extraemos los datos." }}</p>
     </div>
     <button type="button" class="btn btn-ghost-ink btn-block" @click="$emit('cancel')">Cancelar</button>
@@ -60,6 +72,30 @@ onBeforeUnmount(() => window.clearTimeout(timer));
   max-height: 52dvh;
   object-fit: contain;
   filter: saturate(0.85);
+}
+
+.photo.sheet {
+  width: min(62%, 240px);
+}
+
+.pdf {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.pdf rect {
+  fill: #323846;
+}
+
+.pdf rect.strong {
+  fill: #444b5b;
+}
+
+.pdf .label {
+  fill: var(--ink-muted);
+  font: 600 13px/1 var(--font-sans, system-ui);
+  letter-spacing: 0.08em;
 }
 
 /* El momento de la app: una línea de lectura que recorre la foto mientras el servidor trabaja. */

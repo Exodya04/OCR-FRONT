@@ -33,13 +33,40 @@ export const PASSPORT_FIELDS: FieldDef[] = [
   { key: "fecha_expedicion", label: "Fecha de expedición", kind: "date" },
   { key: "fecha_caducidad", label: "Fecha de caducidad", kind: "date" },
   { key: "autoridad", label: "Autoridad" },
+  { key: "curp", label: "CURP", mono: true },
   { key: "codigo_pais_emisor", label: "País emisor", mono: true },
   { key: "mrz_linea_1", label: "MRZ, línea 1", mono: true },
   { key: "mrz_linea_2", label: "MRZ, línea 2", mono: true },
 ];
 
+export const BIRTH_CERTIFICATE_FIELDS: FieldDef[] = [
+  { key: "primer_apellido", label: "Primer apellido" },
+  { key: "segundo_apellido", label: "Segundo apellido" },
+  { key: "nombres", label: "Nombre(s)" },
+  { key: "fecha_nacimiento", label: "Fecha de nacimiento", kind: "date" },
+  { key: "sexo", label: "Sexo", kind: "sex-ine" },
+  { key: "lugar_nacimiento", label: "Lugar de nacimiento" },
+  { key: "curp", label: "CURP", mono: true },
+  { key: "progenitor_1_nombre", label: "Progenitor 1" },
+  { key: "progenitor_1_curp", label: "CURP del progenitor 1", mono: true },
+  { key: "progenitor_1_nacionalidad", label: "Nacionalidad del progenitor 1" },
+  { key: "progenitor_2_nombre", label: "Progenitor 2" },
+  { key: "progenitor_2_curp", label: "CURP del progenitor 2", mono: true },
+  { key: "progenitor_2_nacionalidad", label: "Nacionalidad del progenitor 2" },
+  { key: "entidad_registro", label: "Entidad de registro" },
+  { key: "municipio_registro", label: "Municipio de registro" },
+  { key: "oficialia", label: "Oficialía", mono: true },
+  { key: "libro", label: "Libro", mono: true },
+  { key: "numero_acta", label: "Número de acta", mono: true },
+  { key: "fecha_registro", label: "Fecha de registro", kind: "date" },
+  { key: "identificador_electronico", label: "Identificador electrónico", mono: true },
+];
+
 export function fieldsFor(type: DocumentType | undefined): FieldDef[] {
-  return type === "pasaporte" ? PASSPORT_FIELDS : type === "ine" ? INE_FIELDS : [];
+  if (type === "pasaporte") return PASSPORT_FIELDS;
+  if (type === "ine") return INE_FIELDS;
+  if (type === "acta_nacimiento") return BIRTH_CERTIFICATE_FIELDS;
+  return [];
 }
 
 const dateFormat = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
@@ -58,5 +85,6 @@ export function formatValue(def: FieldDef, value: FieldValue): string | null {
 export function documentLabel(type: DocumentType | undefined, side: Side | undefined): string {
   if (type === "ine") return side === "reverso" ? "INE · Reverso" : side === "anverso" ? "INE · Frente" : "INE";
   if (type === "pasaporte") return "Pasaporte";
+  if (type === "acta_nacimiento") return "Acta de nacimiento";
   return "Documento no reconocido";
 }

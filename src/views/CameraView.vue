@@ -39,7 +39,7 @@ async function shoot() {
       <button type="button" class="icon-btn" aria-label="Cerrar cámara" @click="stop(); $emit('close')">
         <AppIcon name="close" />
       </button>
-      <p v-if="state === 'live'" class="hint" role="status">Acomoda la credencial dentro del marco</p>
+      <p v-if="state === 'live'" class="hint" role="status">Acomoda el documento dentro del marco</p>
       <p v-else-if="state === 'starting'" class="hint" role="status">Abriendo la cámara…</p>
     </header>
 

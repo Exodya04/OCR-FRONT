@@ -19,9 +19,14 @@ const fileInput = ref<HTMLInputElement | null>(null);
 let controller: AbortController | null = null;
 let lastPhoto: Blob | null = null;
 
+function isPdf(blob: Blob): boolean {
+  return blob.type === "application/pdf" || (blob instanceof File && /\.pdf$/i.test(blob.name));
+}
+
 function setPhoto(blob: Blob | null) {
   if (photoUrl.value) URL.revokeObjectURL(photoUrl.value);
-  photoUrl.value = blob ? URL.createObjectURL(blob) : "";
+  // Un PDF no se puede mostrar como <img>: las vistas dibujan una hoja genérica.
+  photoUrl.value = blob && !isPdf(blob) ? URL.createObjectURL(blob) : "";
   lastPhoto = blob;
 }
 
@@ -52,7 +57,8 @@ async function process(raw: Blob) {
   screen.value = "processing";
   controller = new AbortController();
   try {
-    const photo = await normalizePhoto(raw);
+    // El PDF va tal cual (el servidor convierte su primera página); las fotos se reducen.
+    const photo = isPdf(raw) ? raw : await normalizePhoto(raw);
     setPhoto(photo);
     result.value = await extractDocument(photo, controller.signal);
     screen.value = "result";
@@ -81,7 +87,7 @@ onBeforeUnmount(reset);
     ref="fileInput"
     class="visually-hidden"
     type="file"
-    accept="image/jpeg,image/png,image/webp,image/heic,image/heif"
+    accept="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf,.pdf"
     tabindex="-1"
     aria-hidden="true"
     @change="onFile"
