@@ -5,7 +5,7 @@ import { documentLabel, fieldsFor, formatValue } from "../fields";
 import type { Issue, ProcessResult } from "../types";
 
 const props = defineProps<{ result: ProcessResult; photoUrl: string }>();
-defineEmits<{ again: []; gallery: [] }>();
+defineEmits<{ again: []; gallery: []; home: [] }>();
 
 const heading = ref<HTMLElement | null>(null);
 onMounted(() => heading.value?.focus());
@@ -165,13 +165,21 @@ const technical = computed(() => {
     </div>
 
     <footer class="actions">
-      <button type="button" class="btn btn-primary btn-block" @click="$emit('again')">
-        <AppIcon name="camera" />
-        {{ result.status === "rechazado" ? "Tomar otra foto" : "Escanear otra" }}
-      </button>
-      <button v-if="result.status === 'rechazado'" type="button" class="btn btn-ghost btn-block" @click="$emit('gallery')">
-        <AppIcon name="image" />
-        Elegir otra foto
+      <!-- Rechazo: lo urgente es repetir la foto. Éxito: volver al menú para elegir cámara o archivo. -->
+      <template v-if="result.status === 'rechazado'">
+        <button type="button" class="btn btn-primary btn-block" @click="$emit('again')">
+          <AppIcon name="camera" />
+          Tomar otra foto
+        </button>
+        <button type="button" class="btn btn-ghost btn-block" @click="$emit('gallery')">
+          <AppIcon name="image" />
+          Elegir otra foto o PDF
+        </button>
+        <button type="button" class="btn-text" @click="$emit('home')">Volver al inicio</button>
+      </template>
+      <button v-else type="button" class="btn btn-primary btn-block" @click="$emit('home')">
+        <AppIcon name="retry" />
+        Escanear otro documento
       </button>
     </footer>
   </main>
@@ -394,5 +402,23 @@ dd {
   margin-top: auto;
   padding: 0.9rem 1rem calc(0.9rem + var(--safe-bottom));
   background: linear-gradient(to top, var(--paper) 72%, rgb(243 244 247 / 0));
+}
+
+.btn-text {
+  justify-self: center;
+  min-height: 44px;
+  padding: 0 1rem;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  border-radius: 8px;
+}
+
+.btn-text:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 </style>

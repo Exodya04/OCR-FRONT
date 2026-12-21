@@ -102,6 +102,7 @@ onBeforeUnmount(reset);
     :photo-url="photoUrl"
     @again="openCamera"
     @gallery="openGallery"
+    @home="cancel"
   />
   <main v-else class="error" role="alert">
     <AppIcon name="alert" :size="36" />
