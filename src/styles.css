@@ -17,6 +17,10 @@
   --accent-soft: #e7eafc;
   --on-accent: #ffffff;
   --accent-on-ink: #9fabff;
+  /* Semáforo de la cámara: legibles sobre el visor oscuro. */
+  --ok-on-ink: #5fd48c;
+  --warn-on-ink: #f5c04a;
+  --err-on-ink: #ff8a80;
 
   --ok: #1d7444;
   --ok-tint: #e6f3eb;

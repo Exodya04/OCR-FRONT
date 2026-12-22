@@ -2,6 +2,21 @@ import { onBeforeUnmount, ref, shallowRef } from "vue";
 
 export type CameraState = "idle" | "starting" | "live" | "denied" | "unavailable";
 
+/**
+ * Pide enfoque automático continuo donde el navegador lo permite (Chrome en Android).
+ * `focusMode` no está en los tipos estándar de TypeScript; si no existe, no pasa nada.
+ */
+async function keepFocusing(stream: MediaStream) {
+  const [track] = stream.getVideoTracks();
+  const modes = (track?.getCapabilities?.() as { focusMode?: string[] } | undefined)?.focusMode;
+  if (!track || !modes?.includes("continuous")) return;
+  try {
+    await track.applyConstraints({ advanced: [{ focusMode: "continuous" } as MediaTrackConstraintSet] });
+  } catch {
+    // El teléfono ya enfoca solo: no es un error que deba ver el usuario.
+  }
+}
+
 /** Cámara trasera con getUserMedia. Se apaga sola al desmontar el componente. */
 export function useCamera() {
   const video = shallowRef<HTMLVideoElement | null>(null);
@@ -19,6 +34,7 @@ export function useCamera() {
         audio: false,
         video: { facingMode: { ideal: "environment" }, width: { ideal: 2560 }, height: { ideal: 1440 } },
       });
+      await keepFocusing(stream);
       if (video.value) {
         video.value.srcObject = stream;
         await video.value.play();
