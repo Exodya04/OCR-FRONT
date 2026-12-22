@@ -100,7 +100,7 @@ async function shoot() {
 
     <footer v-else class="controls">
       <div class="modes" role="group" aria-label="Qué documento vas a fotografiar">
-        <button type="button" :aria-pressed="mode === 'card'" @click="mode = 'card'">INE o pasaporte</button>
+        <button type="button" :aria-pressed="mode === 'card'" @click="mode = 'card'">Credencial o pasaporte</button>
         <button type="button" :aria-pressed="mode === 'sheet'" @click="mode = 'sheet'">Acta de nacimiento</button>
       </div>
       <button type="button" class="icon-btn" aria-label="Elegir una foto de la galería" @click="stop(); $emit('gallery')">

@@ -1,7 +1,7 @@
 // Contrato de `POST /v1/documents/extract` (ver src/service.py::ProcessResult en el backend).
 
 export type Status = "ok" | "con_observaciones" | "rechazado";
-export type DocumentType = "ine" | "pasaporte" | "acta_nacimiento" | "desconocido";
+export type DocumentType = "ine" | "pasaporte" | "acta_nacimiento" | "licencia_conducir" | "desconocido";
 export type Side = "anverso" | "reverso" | "no_aplica";
 
 export interface Issue {
@@ -33,7 +33,7 @@ export interface QualityInfo {
   document_cropped: boolean;
 }
 
-export type FieldValue = string | string[] | null;
+export type FieldValue = string | string[] | boolean | null;
 
 export interface ProcessResult {
   status: Status;
@@ -44,4 +44,7 @@ export interface ProcessResult {
   data: (Record<string, FieldValue> & { illegible_fields?: string[] }) | null;
   issues: Issue[];
   message: string;
+  /** Solo si la foto traía varias credenciales: un resultado completo por cada una. Entonces
+   *  `classification` y `data` vienen vacíos y el resultado de arriba es el resumen. */
+  documents?: ProcessResult[];
 }

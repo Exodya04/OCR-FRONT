@@ -4,7 +4,7 @@ export interface FieldDef {
   key: string;
   label: string;
   mono?: boolean;     // identificadores: CURP, claves, MRZ
-  kind?: "date" | "sex-ine" | "sex-passport";
+  kind?: "date" | "sex-ine" | "sex-passport" | "presence";
 }
 
 export const INE_FIELDS: FieldDef[] = [
@@ -62,10 +62,24 @@ export const BIRTH_CERTIFICATE_FIELDS: FieldDef[] = [
   { key: "identificador_electronico", label: "Identificador electrónico", mono: true },
 ];
 
+export const DRIVER_LICENSE_FIELDS: FieldDef[] = [
+  { key: "nombre_completo", label: "Nombre completo" },
+  { key: "curp", label: "CURP", mono: true },
+  { key: "numero_licencia", label: "Número de licencia", mono: true },
+  { key: "tipo", label: "Tipo", mono: true },
+  { key: "vigencia", label: "Vigencia" },
+  { key: "fecha_expedicion", label: "Fecha de expedición", kind: "date" },
+  { key: "antiguedad", label: "Antigüedad", kind: "date" },
+  { key: "entidad", label: "Entidad" },
+  { key: "tiene_firma", label: "Firma", kind: "presence" },
+  { key: "tiene_qr", label: "Código QR", kind: "presence" },
+];
+
 export function fieldsFor(type: DocumentType | undefined): FieldDef[] {
   if (type === "pasaporte") return PASSPORT_FIELDS;
   if (type === "ine") return INE_FIELDS;
   if (type === "acta_nacimiento") return BIRTH_CERTIFICATE_FIELDS;
+  if (type === "licencia_conducir") return DRIVER_LICENSE_FIELDS;
   return [];
 }
 
@@ -73,6 +87,7 @@ const dateFormat = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "lo
 
 export function formatValue(def: FieldDef, value: FieldValue): string | null {
   if (value === null || value === undefined || value === "") return null;
+  if (typeof value === "boolean") return value ? "Se ve en la foto" : "No se encontró";
   if (Array.isArray(value)) return value.join("\n");
   if (def.kind === "date" && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
     return dateFormat.format(new Date(`${value}T00:00:00Z`));
@@ -86,5 +101,6 @@ export function documentLabel(type: DocumentType | undefined, side: Side | undef
   if (type === "ine") return side === "reverso" ? "INE · Reverso" : side === "anverso" ? "INE · Frente" : "INE";
   if (type === "pasaporte") return "Pasaporte";
   if (type === "acta_nacimiento") return "Acta de nacimiento";
+  if (type === "licencia_conducir") return "Licencia para conducir";
   return "Documento no reconocido";
 }

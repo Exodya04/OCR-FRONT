@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import AppIcon from "../components/AppIcon.vue";
+import { useInstallPrompt } from "../useInstallPrompt";
 
 defineEmits<{ camera: []; gallery: [] }>();
+
+const { canInstall, showIosHint, install } = useInstallPrompt();
 
 const tips = [
   { icon: "light", text: "Luz pareja y sin flash directo." },
@@ -30,7 +33,7 @@ const tips = [
 
     <div class="copy">
       <h1>Escanea tu documento</h1>
-      <p class="lead">INE (frente o reverso), pasaporte o acta de nacimiento. Leemos los datos y te los mostramos para que los revises.</p>
+      <p class="lead">INE (frente o reverso), pasaporte, acta de nacimiento o licencia para conducir de la CDMX. Leemos los datos y te los mostramos para que los revises.</p>
     </div>
 
     <ul class="tips">
@@ -49,6 +52,13 @@ const tips = [
         <AppIcon name="image" />
         Elegir foto o PDF
       </button>
+      <button v-if="canInstall" type="button" class="btn-text install" @click="install">
+        <AppIcon name="install" :size="18" />
+        Instalar como app
+      </button>
+      <p v-else-if="showIosHint" class="ios-hint">
+        Para instalarla: toca <strong>Compartir</strong> y luego <strong>Agregar a pantalla de inicio</strong>.
+      </p>
       <p class="privacy">
         <AppIcon name="lock" :size="16" />
         Tus datos no se guardan en este dispositivo.
@@ -155,6 +165,37 @@ const tips = [
   margin-top: auto;
   display: grid;
   gap: 0.75rem;
+}
+
+.install {
+  justify-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 44px;
+  padding: 0 1rem;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--accent-on-ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.install:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.ios-hint {
+  text-align: center;
+  color: var(--ink-muted);
+  font-size: 0.9375rem;
+}
+
+.ios-hint strong {
+  color: var(--ink-text);
 }
 
 .privacy {

@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
 import AppIcon from "../components/AppIcon.vue";
-import { documentLabel, fieldsFor, formatValue } from "../fields";
-import type { Issue, ProcessResult } from "../types";
+import { documentLabel } from "../fields";
+import { fieldRows } from "../fieldRows";
+import type { ProcessResult } from "../types";
 
 const props = defineProps<{ result: ProcessResult; photoUrl: string }>();
 defineEmits<{ again: []; gallery: []; home: [] }>();
@@ -23,11 +24,25 @@ const title = computed(
     })[props.result.status],
 );
 
+/** Varias credenciales en la misma foto: el servidor manda un resultado por cada una. */
+const many = computed(() => props.result.documents ?? []);
+
 /** El servidor reconoció el tipo pero leyó muy pocos datos (documento lejos o chico en la foto). */
 const tooFew = computed(() => props.result.status === "rechazado" && props.result.message.startsWith("Datos insuficientes"));
 
 const summary = computed(() => {
   const r = props.result;
+  if (many.value.length) {
+    const read = many.value.filter((d) => d.status !== "rechazado").length;
+    if (r.status === "ok") return `Encontramos ${many.value.length} documentos en la foto. Comprueba que coincidan.`;
+    if (r.status === "con_observaciones")
+      return read === many.value.length
+        ? `Encontramos ${many.value.length} documentos en la foto. Hay datos que conviene revisar; están marcados abajo.`
+        : `Encontramos ${many.value.length} documentos en la foto y leímos ${read}. ${
+            many.value.length - read === 1 ? "El otro necesita" : "Los demás necesitan"
+          } otra foto.`;
+    return `Encontramos ${many.value.length} documentos en la foto, pero no alcanzamos a leer ninguno.`;
+  }
   if (r.status === "ok") return "Comprueba que coincidan con tu documento.";
   if (r.status === "con_observaciones") return "Leímos el documento, pero hay datos que conviene revisar. Están marcados abajo.";
   // Rechazo: el mensaje del servidor es técnico; aquí se explica en palabras de la persona.
@@ -35,51 +50,47 @@ const summary = computed(() => {
   if (r.quality?.reasons.some((x) => x.startsWith("Reflejo"))) return "Un reflejo tapa parte del documento.";
   if (r.quality?.reasons.some((x) => x.startsWith("Resolución"))) return "El documento se ve muy pequeño en la foto.";
   if (tooFew.value) return "Reconocimos el documento, pero se ve muy lejos y no alcanzamos a leer sus datos.";
-  if (r.classification?.document_type === "desconocido") return "No reconocimos una INE, un pasaporte ni un acta de nacimiento.";
+  if (r.classification?.document_type === "desconocido") return "No reconocimos una INE, un pasaporte, un acta de nacimiento ni una licencia para conducir.";
   if (r.classification && !r.classification.is_legible) return "No se alcanzan a leer los datos del documento.";
   return "No pudimos leer los datos de esta foto.";
 });
 
 // Sin clasificación (la foto se rechazó antes) no se afirma nada sobre el tipo de documento.
 const docLabel = computed(() =>
-  props.result.classification
+  many.value.length
+    ? `${many.value.length} documentos en la foto`
+    : props.result.classification
     ? documentLabel(props.result.classification.document_type, props.result.classification.side)
     : "Foto enviada",
 );
 
-const issuesByField = computed(() => {
-  const map = new Map<string, Issue[]>();
-  for (const issue of props.result.issues) map.set(issue.field, [...(map.get(issue.field) ?? []), issue]);
-  return map;
-});
+const single = computed(() => fieldRows(props.result));
 
-const illegible = computed(() => new Set(props.result.data?.illegible_fields ?? []));
+/** Una hoja por credencial, en el orden de lectura de la foto (de arriba abajo, de izquierda a derecha). */
+const cards = computed(() =>
+  many.value.map((doc, i) => ({
+    id: `doc-${i}`,
+    label: doc.classification ? documentLabel(doc.classification.document_type, doc.classification.side) : "Documento",
+    tone: doc.status === "ok" ? "ok" : doc.status === "rechazado" ? "err" : "warn",
+    statusText: { ok: "Datos leídos", con_observaciones: "Revisar", rechazado: "No se pudo leer" }[doc.status],
+    reason: doc.status === "rechazado" ? rejectReason(doc) : null,
+    ...fieldRows(doc),
+  })),
+);
 
-const rows = computed(() => {
-  const data = props.result.data;
-  if (!data) return [];
-  return fieldsFor(props.result.classification?.document_type)
-    .map((def) => {
-      const value = formatValue(def, data[def.key] ?? null);
-      const issues = issuesByField.value.get(def.key) ?? [];
-      const notes = issues.map((i) => i.message);
-      if (illegible.value.has(def.key)) notes.unshift("No se pudo leer en la foto.");
-      return { ...def, value, notes, severity: issues.some((i) => i.severity === "error") ? "err" : notes.length ? "warn" : null };
-    })
-    // Un campo vacío solo se muestra si la credencial lo debería tener (está marcado).
-    .filter((row) => row.value !== null || row.notes.length > 0);
-});
-
-const shownKeys = computed(() => new Set(rows.value.map((r) => r.key)));
-const otherIssues = computed(() => props.result.issues.filter((i) => !shownKeys.value.has(i.field)));
-
+function rejectReason(doc: ProcessResult): string {
+  if (doc.quality?.reasons.some((x) => x.startsWith("Resolución"))) return "Se ve muy pequeño: toma una foto más cerca de este documento.";
+  if (doc.quality?.reasons.some((x) => x.startsWith("Reflejo"))) return "Un reflejo lo tapa: inclínalo un poco y toma otra foto.";
+  if (doc.classification?.document_type === "desconocido") return "No alcanzamos a reconocerlo: toma una foto solo de este documento.";
+  return "No alcanzamos a leer sus datos: toma una foto solo de este documento.";
+}
 const retakeTips = computed(() => {
   const r = props.result;
   const tips: string[] = [];
   if (r.blur.is_blurry) tips.push("Apoya los codos o el celular para que no se mueva, y espera a que enfoque.");
   if (r.quality && r.quality.glare_ratio > 0.02) tips.push("Inclina un poco el documento o apaga el flash para quitar el reflejo.");
   if ((r.quality && r.quality.reasons.some((x) => x.startsWith("Resolución"))) || tooFew.value) tips.push("Acerca el celular: el documento debe llenar el marco.");
-  if (r.classification?.document_type === "desconocido") tips.push("Usa tu INE (frente o reverso), la página de datos del pasaporte o tu acta de nacimiento.");
+  if (r.classification?.document_type === "desconocido") tips.push("Usa tu INE (frente o reverso), la página de datos del pasaporte, tu acta de nacimiento o el frente de tu licencia de la CDMX.");
   if (!tips.length) tips.push("Toma la foto con luz pareja y el documento completo dentro del marco.");
   return tips;
 });
@@ -88,6 +99,7 @@ const technical = computed(() => {
   const r = props.result;
   const items = [
     { label: "Resultado", value: r.message },
+    ...many.value.map((d, i) => ({ label: `Documento ${i + 1}`, value: d.message })),
     { label: "Nitidez", value: `${r.blur.laplacian_variance.toFixed(0)} (mínimo ${r.blur.threshold.toFixed(0)})` },
   ];
   if (r.quality) {
@@ -126,11 +138,40 @@ const technical = computed(() => {
         </section>
       </template>
 
+      <template v-else-if="many.length">
+        <section v-for="card in cards" :key="card.id" class="sheet" :aria-labelledby="card.id" :data-tone="card.tone">
+          <header class="card-head">
+            <h2 :id="card.id">{{ card.label }}</h2>
+            <span class="chip">
+              <AppIcon :name="card.tone === 'ok' ? 'check' : card.tone === 'warn' ? 'alert' : 'stop'" :size="16" />
+              {{ card.statusText }}
+            </span>
+          </header>
+          <p v-if="card.reason" class="card-reason">{{ card.reason }}</p>
+          <dl v-else class="fields">
+            <div v-for="row in card.rows" :key="row.key" class="row" :data-severity="row.severity ?? undefined">
+              <dt>{{ row.label }}</dt>
+              <dd>
+                <span v-if="row.value" class="value" :class="{ mono: row.mono }">{{ row.value }}</span>
+                <span v-else class="value empty">Sin leer</span>
+                <span v-for="note in row.notes" :key="note" class="note">
+                  <AppIcon name="alert" :size="16" />
+                  {{ note }}
+                </span>
+              </dd>
+            </div>
+          </dl>
+          <ul v-if="!card.reason && card.otherIssues.length" class="card-others">
+            <li v-for="issue in card.otherIssues" :key="issue.code + issue.field">{{ issue.message }}</li>
+          </ul>
+        </section>
+      </template>
+
       <template v-else>
         <section class="sheet" aria-labelledby="fields-title">
           <h2 id="fields-title" class="visually-hidden">Datos leídos</h2>
           <dl class="fields">
-            <div v-for="row in rows" :key="row.key" class="row" :data-severity="row.severity ?? undefined">
+            <div v-for="row in single.rows" :key="row.key" class="row" :data-severity="row.severity ?? undefined">
               <dt>{{ row.label }}</dt>
               <dd>
                 <span v-if="row.value" class="value" :class="{ mono: row.mono }">{{ row.value }}</span>
@@ -144,10 +185,10 @@ const technical = computed(() => {
           </dl>
         </section>
 
-        <section v-if="otherIssues.length" class="sheet others" aria-labelledby="others-title">
+        <section v-if="single.otherIssues.length" class="sheet others" aria-labelledby="others-title">
           <h2 id="others-title">Otras observaciones</h2>
           <ul>
-            <li v-for="issue in otherIssues" :key="issue.code + issue.field">{{ issue.message }}</li>
+            <li v-for="issue in single.otherIssues" :key="issue.code + issue.field">{{ issue.message }}</li>
           </ul>
         </section>
       </template>
@@ -288,6 +329,51 @@ const technical = computed(() => {
   display: grid;
   gap: 0.2rem;
   padding: 0.9rem 1.1rem;
+}
+
+/* Varias credenciales: cada hoja lleva su nombre y su estatus en la cabecera. */
+.card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.9rem 1.1rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.card-head h2 {
+  font-size: 1.0625rem;
+}
+
+.sheet[data-tone] { --card-tone: var(--ok); --card-tint: var(--ok-tint); }
+.sheet[data-tone="warn"] { --card-tone: var(--warn); --card-tint: var(--warn-tint); }
+.sheet[data-tone="err"] { --card-tone: var(--err); --card-tint: var(--err-tint); }
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  flex: none;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  background: var(--card-tint);
+  color: var(--card-tone);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.card-reason {
+  padding: 0.9rem 1.1rem 1rem;
+  color: #3d4350;
+}
+
+.card-others {
+  margin: 0;
+  padding: 0.8rem 1.1rem 1rem 2.3rem;
+  border-top: 1px solid var(--line);
+  display: grid;
+  gap: 0.4rem;
+  color: var(--warn);
 }
 
 .row + .row {
