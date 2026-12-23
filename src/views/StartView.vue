@@ -33,7 +33,7 @@ const tips = [
 
     <div class="copy">
       <h1>Escanea tu documento</h1>
-      <p class="lead">INE (frente o reverso), pasaporte, acta de nacimiento o licencia para conducir de la CDMX. Leemos los datos y te los mostramos para que los revises.</p>
+      <p class="lead">INE (frente o reverso), pasaporte, acta de nacimiento o de defunción, o licencia para conducir de la CDMX. Leemos los datos y te los mostramos para que los revises.</p>
     </div>
 
     <ul class="tips">

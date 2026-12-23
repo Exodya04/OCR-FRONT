@@ -62,6 +62,31 @@ export const BIRTH_CERTIFICATE_FIELDS: FieldDef[] = [
   { key: "identificador_electronico", label: "Identificador electrónico", mono: true },
 ];
 
+export const DEATH_CERTIFICATE_FIELDS: FieldDef[] = [
+  { key: "primer_apellido", label: "Primer apellido" },
+  { key: "segundo_apellido", label: "Segundo apellido" },
+  { key: "nombres", label: "Nombre(s)" },
+  { key: "sexo", label: "Sexo", kind: "sex-ine" },
+  { key: "edad", label: "Edad" },
+  { key: "estado_civil", label: "Estado civil" },
+  { key: "nacionalidad", label: "Nacionalidad" },
+  { key: "fecha_nacimiento", label: "Fecha de nacimiento", kind: "date" },
+  { key: "curp", label: "CURP", mono: true },
+  { key: "fecha_defuncion", label: "Fecha de defunción", kind: "date" },
+  { key: "lugar_defuncion", label: "Lugar de defunción" },
+  { key: "folio_certificado_defuncion", label: "Folio del certificado de defunción", mono: true },
+  { key: "conyuge_nombre", label: "Cónyuge" },
+  { key: "declarante_nombre", label: "Declarante" },
+  { key: "declarante_parentesco", label: "Parentesco del declarante" },
+  { key: "entidad_registro", label: "Entidad de registro" },
+  { key: "municipio_registro", label: "Municipio de registro" },
+  { key: "oficialia", label: "Oficialía", mono: true },
+  { key: "libro", label: "Libro", mono: true },
+  { key: "numero_acta", label: "Número de acta", mono: true },
+  { key: "fecha_registro", label: "Fecha de registro", kind: "date" },
+  { key: "identificador_electronico", label: "Identificador electrónico", mono: true },
+];
+
 export const DRIVER_LICENSE_FIELDS: FieldDef[] = [
   { key: "nombre_completo", label: "Nombre completo" },
   { key: "curp", label: "CURP", mono: true },
@@ -79,6 +104,7 @@ export function fieldsFor(type: DocumentType | undefined): FieldDef[] {
   if (type === "pasaporte") return PASSPORT_FIELDS;
   if (type === "ine") return INE_FIELDS;
   if (type === "acta_nacimiento") return BIRTH_CERTIFICATE_FIELDS;
+  if (type === "acta_defuncion") return DEATH_CERTIFICATE_FIELDS;
   if (type === "licencia_conducir") return DRIVER_LICENSE_FIELDS;
   return [];
 }
@@ -101,6 +127,7 @@ export function documentLabel(type: DocumentType | undefined, side: Side | undef
   if (type === "ine") return side === "reverso" ? "INE · Reverso" : side === "anverso" ? "INE · Frente" : "INE";
   if (type === "pasaporte") return "Pasaporte";
   if (type === "acta_nacimiento") return "Acta de nacimiento";
+  if (type === "acta_defuncion") return "Acta de defunción";
   if (type === "licencia_conducir") return "Licencia para conducir";
   return "Documento no reconocido";
 }

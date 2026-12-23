@@ -1,7 +1,7 @@
 // Contrato de `POST /v1/documents/extract` (ver src/service.py::ProcessResult en el backend).
 
 export type Status = "ok" | "con_observaciones" | "rechazado";
-export type DocumentType = "ine" | "pasaporte" | "acta_nacimiento" | "licencia_conducir" | "desconocido";
+export type DocumentType = "ine" | "pasaporte" | "acta_nacimiento" | "acta_defuncion" | "licencia_conducir" | "desconocido";
 export type Side = "anverso" | "reverso" | "no_aplica";
 
 export interface Issue {
