@@ -4,7 +4,7 @@ export interface FieldDef {
   key: string;
   label: string;
   mono?: boolean;     // identificadores: CURP, claves, MRZ
-  kind?: "date" | "sex-ine" | "sex-passport" | "presence";
+  kind?: "date" | "sex-ine" | "sex-passport" | "presence" | "account-type";
 }
 
 export const INE_FIELDS: FieldDef[] = [
@@ -87,6 +87,16 @@ export const DEATH_CERTIFICATE_FIELDS: FieldDef[] = [
   { key: "identificador_electronico", label: "Identificador electrónico", mono: true },
 ];
 
+export const BANK_STATEMENT_FIELDS: FieldDef[] = [
+  { key: "titular", label: "Titular" },
+  { key: "rfc", label: "RFC", mono: true },
+  { key: "clabe", label: "CLABE interbancaria", mono: true },
+  { key: "banco", label: "Banco" },
+  { key: "numero_cuenta", label: "Número de cuenta", mono: true },
+  { key: "tipo_cuenta", label: "Tipo de cuenta", kind: "account-type" },
+  { key: "fecha_documento", label: "Fecha del documento", kind: "date" },
+];
+
 export const DRIVER_LICENSE_FIELDS: FieldDef[] = [
   { key: "nombre_completo", label: "Nombre completo" },
   { key: "curp", label: "CURP", mono: true },
@@ -106,6 +116,7 @@ export function fieldsFor(type: DocumentType | undefined): FieldDef[] {
   if (type === "acta_nacimiento") return BIRTH_CERTIFICATE_FIELDS;
   if (type === "acta_defuncion") return DEATH_CERTIFICATE_FIELDS;
   if (type === "licencia_conducir") return DRIVER_LICENSE_FIELDS;
+  if (type === "caratula_bancaria") return BANK_STATEMENT_FIELDS;
   return [];
 }
 
@@ -119,6 +130,7 @@ export function formatValue(def: FieldDef, value: FieldValue): string | null {
     return dateFormat.format(new Date(`${value}T00:00:00Z`));
   }
   if (def.kind === "sex-ine") return ({ H: "Hombre", M: "Mujer", X: "No binario" } as Record<string, string>)[value] ?? value;
+  if (def.kind === "account-type") return ({ debito: "Débito", credito: "Crédito" } as Record<string, string>)[value] ?? value;
   if (def.kind === "sex-passport") return ({ M: "Masculino", F: "Femenino", X: "No especificado" } as Record<string, string>)[value] ?? value;
   return value;
 }
@@ -129,5 +141,6 @@ export function documentLabel(type: DocumentType | undefined, side: Side | undef
   if (type === "acta_nacimiento") return "Acta de nacimiento";
   if (type === "acta_defuncion") return "Acta de defunción";
   if (type === "licencia_conducir") return "Licencia para conducir";
+  if (type === "caratula_bancaria") return "Carátula bancaria";
   return "Documento no reconocido";
 }

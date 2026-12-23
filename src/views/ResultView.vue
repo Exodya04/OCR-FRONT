@@ -50,7 +50,7 @@ const summary = computed(() => {
   if (r.quality?.reasons.some((x) => x.startsWith("Reflejo"))) return "Un reflejo tapa parte del documento.";
   if (r.quality?.reasons.some((x) => x.startsWith("Resolución"))) return "El documento se ve muy pequeño en la foto.";
   if (tooFew.value) return "Reconocimos el documento, pero se ve muy lejos y no alcanzamos a leer sus datos.";
-  if (r.classification?.document_type === "desconocido") return "No reconocimos una INE, un pasaporte, un acta de nacimiento o de defunción ni una licencia para conducir.";
+  if (r.classification?.document_type === "desconocido") return "No reconocimos una INE, un pasaporte, un acta de nacimiento o de defunción, una licencia para conducir ni una carátula bancaria.";
   if (r.classification && !r.classification.is_legible) return "No se alcanzan a leer los datos del documento.";
   return "No pudimos leer los datos de esta foto.";
 });
@@ -90,7 +90,7 @@ const retakeTips = computed(() => {
   if (r.blur.is_blurry) tips.push("Apoya los codos o el celular para que no se mueva, y espera a que enfoque.");
   if (r.quality && r.quality.glare_ratio > 0.02) tips.push("Inclina un poco el documento o apaga el flash para quitar el reflejo.");
   if ((r.quality && r.quality.reasons.some((x) => x.startsWith("Resolución"))) || tooFew.value) tips.push("Acerca el celular: el documento debe llenar el marco.");
-  if (r.classification?.document_type === "desconocido") tips.push("Usa tu INE (frente o reverso), la página de datos del pasaporte, un acta de nacimiento o de defunción o el frente de tu licencia de la CDMX.");
+  if (r.classification?.document_type === "desconocido") tips.push("Usa tu INE (frente o reverso), la página de datos del pasaporte, un acta de nacimiento o de defunción, el frente de tu licencia de la CDMX o la carátula de tu cuenta de débito con RFC y CLABE.");
   if (!tips.length) tips.push("Toma la foto con luz pareja y el documento completo dentro del marco.");
   return tips;
 });
